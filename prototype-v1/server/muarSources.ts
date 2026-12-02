@@ -76,7 +76,7 @@ export function readPowerNotices(html: string): OfficialUpdate[] {
     const hour24 = Number(hour) % 12 + (meridiem.toUpperCase() === 'PM' ? 12 : 0)
     const startsAt = Date.parse(dayOfNotice + 'T' + String(hour24).padStart(2, '0') + ':' + minute + ':00+08:00')
     const hours = /^(\d+(?:\.\d+)?)\s*hr\(s\)$/i.exec(duration)
-    const durationMs = hours ? Number(hours[1]) * 60 * 60 * 1000 : dayMs
+    const durationMs = hours ? Number(hours[1]) * 60 * 60 * 1000 : null
     const attachments = cells.eq(6).find('a')
     const href = attachments.filter((_, link) => clean($(link).text()) === 'English').first().attr('href')
       ?? attachments.first().attr('href')
@@ -90,7 +90,7 @@ export function readPowerNotices(html: string): OfficialUpdate[] {
       title,
       url,
       date: new Date(startsAt).toISOString(),
-      endsAt: new Date(startsAt + durationMs).toISOString(),
+      endsAt: durationMs === null ? null : new Date(startsAt + durationMs).toISOString(),
       duration,
       area,
     })

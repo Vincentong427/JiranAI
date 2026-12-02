@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "start": "node server/start.ts"
+    "start": "node server/start.ts",
+    "test": "node --test tests/noticeMatching.test.ts tests/sourceFetch.test.ts"
   },
   "dependencies": {
     "cheerio": "^1.2.0",

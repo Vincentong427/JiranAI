@@ -27,11 +27,12 @@ type Update = {
 }
 
 export type OfficialUpdate =
-  | (Update & { kind: 'power'; area: string; duration: string; endsAt: string })
+  | (Update & { kind: 'power'; area: string; duration: string; endsAt: string | null })
   | (Update & { kind: 'council-news' | 'council-notice' | 'national' })
 
 export type SourceSnapshot = {
   status: 'checking' | 'ready' | 'failed' | 'disabled'
+  failure?: 'timeout' | 'network' | 'http' | 'format'
   lastSuccess: string | null
   items: OfficialUpdate[]
 }

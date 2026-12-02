@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AnnouncementCard from './AnnouncementCard'
 import type { Announcement } from './AnnouncementCard'
@@ -35,6 +35,12 @@ function App() {
   const board = [...saved, ...announcements]
   const savedIds = new Set(saved.map((announcement) => announcement.id))
   const count = board.length
+  const [now, setNow] = useState(Date.now)
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
 
   function addAnnouncement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -88,7 +94,7 @@ function App() {
 
       <main className="page-width dashboard">
         <HomeAreaForm home={home} onChange={setHome} />
-        <OfficialUpdates home={home} savedIds={savedIds} onAdd={saveOfficialAnnouncement} />
+        <OfficialUpdates home={home} now={now} savedIds={savedIds} onAdd={saveOfficialAnnouncement} />
         <section aria-labelledby="announcements-heading">
           <div className="section-header">
             <h2 id="announcements-heading" ref={boardHeading} tabIndex={-1}>
@@ -107,6 +113,7 @@ function App() {
                 <li key={announcement.id}>
                   <AnnouncementCard
                     announcement={announcement}
+                    now={now}
                     onRemove={() => removeAnnouncement(announcement.id)}
                   />
                 </li>

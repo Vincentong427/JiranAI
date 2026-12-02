@@ -33,7 +33,7 @@ export default function HomeAreaForm({ home, onChange }: {
     <section className="form-panel" aria-labelledby="home-area-heading">
       <h2 id="home-area-heading">Home address</h2>
       <p className="official-meta" id="home-area-help">
-        Enter the area from your address. Leave out your house or unit number. Your settings stay in this browser.
+        Enter your street or neighbourhood, or both separated by a comma. Leave out your house number. Your settings stay in this browser.
       </p>
       <form onSubmit={save} aria-describedby="home-area-help" autoComplete="off" noValidate>
         <div className="address-fields">

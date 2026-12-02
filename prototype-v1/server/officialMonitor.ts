@@ -5,15 +5,9 @@ import { officialSources, officialSourceIds, officialUpdatesPath, sourceCheckMin
 import type { OfficialSourceId, OfficialUpdates, SourceSnapshot } from '../shared/officialUpdates.ts'
 import { muarPowerSearch, readCouncilNotices, readPowerNotices } from './muarSources.ts'
 import { readNationalNotices } from './nadmaSource.ts'
+import { fetchOfficialPage, SourceRequestError } from './sourceFetch.ts'
 
-async function fetchPage(url: string | URL, signal: AbortSignal) {
-  const response = await fetch(url, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-    headers: { Accept: 'text/html' },
-  })
-  if (!response.ok) throw new Error('HTTP ' + response.status)
-  return response.text()
-}
+const unknownOutageWindowMs = 24 * 60 * 60 * 1_000
 
 export function createOfficialMonitor({
   cacheDir,
@@ -47,20 +41,23 @@ export function createOfficialMonitor({
       ['national', officialSources.national.url, readNationalNotices],
     ] as const
     const activeSources = sources.filter(([id]) => enabled.has(id))
-    const results = await Promise.allSettled(activeSources.map(async ([, url, parse]) =>
-      parse(await fetchPage(url, controller.signal)),
-    ))
-    if (controller.signal.aborted) return
-
-    for (const [index, [id]] of activeSources.entries()) {
-      const result = results[index]
-      if (result.status === 'fulfilled') {
-        snapshot[id] = { status: 'ready', lastSuccess: new Date().toISOString(), items: result.value }
-      } else {
-        snapshot[id] = { ...snapshot[id], status: 'failed' }
-        warn('JiranAI could not update ' + officialSources[id].name + ': ' + String(result.reason))
+    await Promise.all(activeSources.map(async ([id, url, parse]) => {
+      try {
+        const items = parse(await fetchOfficialPage(url, controller.signal))
+        if (!controller.signal.aborted) {
+          snapshot[id] = { status: 'ready', lastSuccess: new Date().toISOString(), items }
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return
+        snapshot[id] = {
+          ...snapshot[id],
+          status: 'failed',
+          failure: error instanceof SourceRequestError ? error.failure : 'format',
+        }
+        warn('JiranAI could not update ' + officialSources[id].name + ': ' + String(error))
       }
-    }
+    }))
+    if (controller.signal.aborted) return
 
     try {
       await mkdir(cacheDir, { recursive: true })
@@ -103,12 +100,15 @@ export function createOfficialMonitor({
       return true
     }
 
-    const now = new Date().toISOString()
+    const now = Date.now()
     const body: OfficialUpdates = {
       ...snapshot,
       power: {
         ...snapshot.power,
-        items: snapshot.power.items.filter((item) => item.kind === 'power' && item.endsAt > now),
+        items: snapshot.power.items.filter((item) =>
+          item.kind === 'power'
+          && (item.endsAt ? Date.parse(item.endsAt) : Date.parse(item.date) + unknownOutageWindowMs) > now,
+        ),
       },
     }
 

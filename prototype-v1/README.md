@@ -1,8 +1,8 @@
 # JiranAI prototype
 
-JiranAI filters official notices using the street or neighbourhood, district and optional postcode in your **Home address** settings. Local sources currently cover Muar district, Johor. Matching uses area names from TNB's affected-area list and the council's headlines. Explicit district-wide notices apply across Muar. Nationwide NADMA notices appear for all readers.
+JiranAI filters official notices using the street or neighbourhood, district and optional postcode in your **Home address** settings. Local sources currently cover Muar district, Johor. Enter a street and neighbourhood separated by a comma when you have both. Matching uses area names from TNB's affected-area list and the council's headlines. Postcode-only results are grouped under **Possibly nearby**. Explicit district-wide notices apply across Muar. Nationwide NADMA notices appear for all readers.
 
-Select **Add to Community announcements** to save an official notice with its source link. The saved notices and home-area settings stay in the current browser. The board starts with two labelled fictional examples, and manually entered practice notices stay on the page until refresh.
+Select **Add to Community announcements** to save an official notice with its source link. Newly saved outage notices retain their schedule, and nationwide test notices are labelled. The saved notices and home-area settings stay in the current browser. The board starts with two labelled fictional examples, and manually entered practice notices stay on the page until refresh.
 
 ## Run on your computer
 
@@ -22,7 +22,7 @@ Open the local URL Vite prints. The server checks the sources at startup and eve
 
 - [NADMA national updates](https://www.nadma.gov.my/bi/media-en/media-en) supplies public-safety notices marked as nationwide, including MySiren testing.
 
-If a source is temporarily unavailable, JiranAI shows the last successful results with a sync status. The cache is stored in `.jiranai-cache` and can be reused when restarting the server. Expired outage notices are dropped from the dashboard.
+The feed retries transient request failures once. If a source is unavailable, JiranAI keeps its last successful results and displays the reason for the failed check. The cache is stored in `.jiranai-cache` and can be reused when restarting the server. Expired outage notices are dropped from the dashboard.
 
 ## Run the production service locally
 

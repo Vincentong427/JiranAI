@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { officialSources, officialUpdatesPath, sourceCheckMinutes } from '../shared/officialUpdates'
 import type { OfficialUpdate, OfficialUpdates as Updates, SourceSnapshot } from '../shared/officialUpdates'
 import type { Announcement } from './AnnouncementCard'
-import { isMuarDistrict, matchesHomeArea } from './homeArea'
-import type { HomeArea } from './homeArea'
+import { isMuarDistrict, matchHomeArea } from './homeArea'
+import type { HomeArea, HomeAreaMatch } from './homeArea'
+import { noticeStatus } from './noticeTiming'
+import type { NoticeTiming } from './noticeTiming'
 
 const localDate = new Intl.DateTimeFormat('en-MY', {
   timeZone: 'Asia/Kuala_Lumpur',
@@ -15,26 +17,36 @@ const localDateTime = new Intl.DateTimeFormat('en-MY', {
   timeStyle: 'short',
 })
 
-const kindLabels = {
-  power: 'Scheduled outage',
-  'council-notice': 'Council notice',
-  'council-news': 'Council news',
-  national: 'Nationwide update',
+const matchLabels: Record<HomeAreaMatch, string> = {
+  'named-area': 'Your area is named',
+  district: 'Applies across Muar',
+  postcode: 'Postcode only',
+  nationwide: 'Applies nationwide',
 }
 
+const failureLabels = {
+  timeout: 'The publisher did not respond in time.',
+  network: 'Could not connect to the publisher.',
+  http: 'The publisher returned an error.',
+  format: 'Could not read the publisher’s listing.',
+}
+
+type MatchedUpdate = { item: OfficialUpdate; match: HomeAreaMatch }
 type SaveOptions = {
+  now: number
   savedIds: ReadonlySet<string>
   onAdd: (announcement: Announcement) => void
 }
 
-function UpdateList({ items, sourceName, savedIds, onAdd }: SaveOptions & {
-  items: OfficialUpdate[]
+function UpdateList({ items, sourceName, now, savedIds, onAdd }: SaveOptions & {
+  items: MatchedUpdate[]
   sourceName: string
 }) {
   return (
     <ul className="official-list" role="list">
-      {items.map((item) => {
+      {items.map(({ item, match }) => {
         const isPower = item.kind === 'power'
+        const timing: NoticeTiming = { kind: item.kind, date: item.date, ...(isPower ? { endsAt: item.endsAt } : {}) }
         const date = new Date(item.date)
         const dateLabel = isPower ? localDateTime.format(date) + ' MYT' : 'Posted ' + localDate.format(date)
         const added = savedIds.has(item.id)
@@ -43,9 +55,10 @@ function UpdateList({ items, sourceName, savedIds, onAdd }: SaveOptions & {
         return (
           <li key={item.id} className="official-item">
             <p className="official-meta">
-              {kindLabels[item.kind]} · <time dateTime={item.date}>{dateLabel}</time>
+              {noticeStatus(timing, item.title, now)} · <time dateTime={item.date}>{dateLabel}</time>
             </p>
             <a href={item.url}>{item.title}</a>
+            <p className="notice-match">{matchLabels[match]}</p>
             {isPower && <p className="official-meta">{[item.area, item.duration].filter(Boolean).join(' · ')}</p>}
             <button
               type="button"
@@ -58,6 +71,8 @@ function UpdateList({ items, sourceName, savedIds, onAdd }: SaveOptions & {
                   title: item.title,
                   description: isPower ? [dateLabel, item.area, item.duration].filter(Boolean).join(' · ') : dateLabel,
                   source: { name: sourceName, url: item.url },
+                  timing,
+                  matchLabel: matchLabels[match],
                 })
               }}
             >
@@ -70,44 +85,61 @@ function UpdateList({ items, sourceName, savedIds, onAdd }: SaveOptions & {
   )
 }
 
-function SourceFeed({ id, result, unavailable, home, savedIds, onAdd }: SaveOptions & {
+function SourceFeed({ id, result, home, now, savedIds, onAdd }: SaveOptions & {
   id: keyof Updates
-  result?: SourceSnapshot
-  unavailable: boolean
+  result: SourceSnapshot
   home: HomeArea | null
 }) {
   const source = officialSources[id]
-  const items = result?.items.filter((item) => matchesHomeArea(item, home)) ?? []
+  const items: MatchedUpdate[] = []
+  const nearby: MatchedUpdate[] = []
+  for (const item of result.items) {
+    const match = matchHomeArea(item, home)
+    if (match === 'postcode') nearby.push({ item, match })
+    else if (match) items.push({ item, match })
+  }
   const showing = 5
+  const listOptions = { sourceName: source.name, savedIds, onAdd, now }
+  const failed = result.status === 'failed'
 
   return (
     <section className="official-source" aria-labelledby={id + '-source-heading'}>
       <h3 id={id + '-source-heading'}>{source.name}</h3>
+      {failed && (
+        <p className="official-meta source-error">
+          {result.failure ? failureLabels[result.failure] : 'The latest check failed.'}
+          {' '}{result.items.length ? 'Showing saved results.' : 'No saved notices.'}
+        </p>
+      )}
       <p className="official-meta">
-        {result?.status === 'failed' && 'Latest check failed. '}
-        {result?.lastSuccess ? (
+        {result.lastSuccess ? (
           <>Last synced <time dateTime={result.lastSuccess}>{localDateTime.format(new Date(result.lastSuccess))}</time> MYT.</>
         ) : (
-          result?.status === 'failed' || unavailable ? 'No saved updates.' : 'Checking the official source…'
+          failed ? 'Waiting for the next scheduled check.' : 'Checking the official source…'
         )}
       </p>
 
-      {items.length > 0 && (
-        <UpdateList items={items.slice(0, showing)} sourceName={source.name} savedIds={savedIds} onAdd={onAdd} />
-      )}
+      {items.length > 0 && <UpdateList items={items.slice(0, showing)} {...listOptions} />}
       {items.length > showing && (
         <details className="official-more">
           <summary>Show {items.length - showing} more</summary>
-          <UpdateList items={items.slice(showing)} sourceName={source.name} savedIds={savedIds} onAdd={onAdd} />
+          <UpdateList items={items.slice(showing)} {...listOptions} />
         </details>
       )}
-      {result?.status === 'ready' && items.length === 0 && (
+      {result.status === 'ready' && items.length === 0 && (
         <p>
           {id === 'national' ? 'No nationwide notices in the latest posts.'
             : !home ? 'Save your home area to see matching notices.'
-            : isMuarDistrict(home.district) ? 'No recent notices match your home area.'
+            : isMuarDistrict(home.district) ? 'No recent notices name your home area.'
             : 'This source covers Muar district.'}
         </p>
+      )}
+      {nearby.length > 0 && (
+        <details className="official-more nearby-notices">
+          <summary>Possibly nearby ({nearby.length})</summary>
+          <p className="official-meta">These notices match your postcode. Check the original notice for affected streets.</p>
+          <UpdateList items={nearby} {...listOptions} />
+        </details>
       )}
 
       <a className="official-source-link" href={source.url}>Open {source.name}</a>
@@ -115,7 +147,7 @@ function SourceFeed({ id, result, unavailable, home, savedIds, onAdd }: SaveOpti
   )
 }
 
-export default function OfficialUpdates({ home, savedIds, onAdd }: SaveOptions & {
+export default function OfficialUpdates({ home, now, savedIds, onAdd }: SaveOptions & {
   home: HomeArea | null
 }) {
   const [updates, setUpdates] = useState<Updates>()
@@ -155,8 +187,8 @@ export default function OfficialUpdates({ home, savedIds, onAdd }: SaveOptions &
     }
   }, [])
 
-  const visibleSources = (['national', 'power', 'council'] as const).filter((id) =>
-    updates?.[id] && updates[id].status !== 'disabled',
+  const visibleSources = updates && (['national', 'power', 'council'] as const).filter((id) =>
+    updates[id]?.status !== 'disabled',
   )
 
   return (
@@ -167,17 +199,17 @@ export default function OfficialUpdates({ home, savedIds, onAdd }: SaveOptions &
           <p className="official-meta">Sources checked every {sourceCheckMinutes} minutes.</p>
         </div>
       </div>
-      {unavailable && <p role="status">The update service is unavailable.</p>}
+      {unavailable && <p role="status">{updates ? 'The update service is unavailable. Showing the last loaded results.' : 'The update service is unavailable.'}</p>}
       {!updates && !unavailable && <p role="status">Checking official sources…</p>}
-      {updates && !visibleSources.length && <p>No official sources are enabled.</p>}
+      {updates && !visibleSources?.length && <p>No official sources are enabled.</p>}
       <div className="official-grid">
-        {visibleSources.map((id) => (
+        {updates && visibleSources?.map((id) => updates[id] && (
           <SourceFeed
             key={id}
             id={id}
-            result={updates?.[id]}
-            unavailable={unavailable}
+            result={updates[id]}
             home={home}
+            now={now}
             savedIds={savedIds}
             onAdd={onAdd}
           />

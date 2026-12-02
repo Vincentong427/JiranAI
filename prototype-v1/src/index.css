@@ -226,6 +226,21 @@ button {
   font-size: 0.875rem;
 }
 
+.notice-match {
+  color: var(--green);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.source-error {
+  color: #8a3918;
+}
+
+.nearby-notices {
+  border-top: 1px solid var(--border);
+  padding-top: 0.625rem;
+}
+
 .official-list {
   width: 100%;
   padding: 0;
