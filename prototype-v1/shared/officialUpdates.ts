@@ -6,6 +6,10 @@ export const officialSources = {
     name: 'TNB Power Alert',
     url: 'https://www.tnb.com.my/residential/power-alert',
   },
+  national: {
+    name: 'NADMA national updates',
+    url: 'https://www.nadma.gov.my/bi/media-en/media-en',
+  },
   council: {
     name: 'Majlis Perbandaran Muar',
     url: 'https://www.mpmuar.gov.my/pusat-media/berita-pengumuman',
@@ -21,7 +25,7 @@ type Update = {
 
 export type OfficialUpdate =
   | (Update & { kind: 'power'; area: string; duration: string; endsAt: string })
-  | (Update & { kind: 'council-news' | 'council-notice' })
+  | (Update & { kind: 'council-news' | 'council-notice' | 'national' })
 
 export type SourceSnapshot = {
   status: 'checking' | 'ready' | 'failed'

@@ -3,6 +3,9 @@ import type { FormEvent } from 'react'
 import AnnouncementCard from './AnnouncementCard'
 import type { Announcement } from './AnnouncementCard'
 import OfficialUpdates from './OfficialUpdates'
+import HomeAreaForm from './HomeAreaForm'
+import type { HomeArea } from './homeArea'
+import { useBrowserStorage } from './browserStorage'
 
 const initialAnnouncements: Announcement[] = [
   {
@@ -23,11 +26,15 @@ const maxNoticeLength = 500
 
 function App() {
   const [announcements, setAnnouncements] = useState<Announcement[]>(initialAnnouncements)
+  const [home, setHome] = useBrowserStorage<HomeArea | null>('jiranai.home-area.v1', null)
+  const [saved, setSaved] = useBrowserStorage<Announcement[]>('jiranai.saved-official.v1', [])
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const noticeInput = useRef<HTMLTextAreaElement>(null)
   const boardHeading = useRef<HTMLHeadingElement>(null)
-  const count = announcements.length
+  const board = [...saved, ...announcements]
+  const savedIds = new Set(saved.map((announcement) => announcement.id))
+  const count = board.length
 
   function addAnnouncement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -55,8 +62,18 @@ function App() {
     noticeInput.current?.focus()
   }
 
+  function saveOfficialAnnouncement(announcement: Announcement) {
+    setSaved((previous) => previous.some((item) => item.id === announcement.id)
+      ? previous
+      : [announcement, ...previous])
+  }
+
   function removeAnnouncement(id: string) {
-    setAnnouncements((previous) => previous.filter((announcement) => announcement.id !== id))
+    if (savedIds.has(id)) {
+      setSaved((previous) => previous.filter((announcement) => announcement.id !== id))
+    } else {
+      setAnnouncements((previous) => previous.filter((announcement) => announcement.id !== id))
+    }
     boardHeading.current?.focus()
   }
 
@@ -70,7 +87,8 @@ function App() {
       </header>
 
       <main className="page-width dashboard">
-        <OfficialUpdates />
+        <HomeAreaForm home={home} onChange={setHome} />
+        <OfficialUpdates home={home} savedIds={savedIds} onAdd={saveOfficialAnnouncement} />
         <section aria-labelledby="announcements-heading">
           <div className="section-header">
             <h2 id="announcements-heading" ref={boardHeading} tabIndex={-1}>
@@ -85,7 +103,7 @@ function App() {
             <p className="empty-state">No announcements yet. Add a notice below.</p>
           ) : (
             <ul className="notice-list" role="list">
-              {announcements.map((announcement) => (
+              {board.map((announcement) => (
                 <li key={announcement.id}>
                   <AnnouncementCard
                     announcement={announcement}

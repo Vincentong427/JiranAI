@@ -4,6 +4,7 @@ import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
 import { officialSources, officialUpdatesPath, sourceCheckMinutes } from '../shared/officialUpdates.ts'
 import type { OfficialUpdates, SourceSnapshot } from '../shared/officialUpdates.ts'
 import { muarPowerSearch, readCouncilNotices, readPowerNotices } from './muarSources.ts'
+import { readNationalNotices } from './nadmaSource.ts'
 
 function initialSource(): SourceSnapshot {
   return { status: 'checking', lastSuccess: null, items: [] }
@@ -24,13 +25,18 @@ function attachMonitor(server: ViteDevServer | PreviewServer) {
   const cacheFile = join(cacheDir, 'official-updates.json')
   const tempFile = join(cacheDir, 'official-updates-' + process.pid + '.tmp')
   const controller = new AbortController()
-  let snapshot: OfficialUpdates = { power: initialSource(), council: initialSource() }
+  let snapshot: OfficialUpdates = {
+    power: initialSource(),
+    council: initialSource(),
+    national: initialSource(),
+  }
   let timer: ReturnType<typeof setTimeout> | undefined
 
   async function refresh() {
     const sources = [
       ['power', muarPowerSearch(Date.now()), readPowerNotices],
       ['council', officialSources.council.url, readCouncilNotices],
+      ['national', officialSources.national.url, readNationalNotices],
     ] as const
     const results = await Promise.allSettled(sources.map(async ([, url, parse]) =>
       parse(await fetchPage(url, controller.signal)),
@@ -63,7 +69,7 @@ function attachMonitor(server: ViteDevServer | PreviewServer) {
   async function start() {
     try {
       const cached = JSON.parse(await readFile(cacheFile, 'utf8')) as OfficialUpdates
-      for (const id of ['power', 'council'] as const) {
+      for (const id of ['power', 'council', 'national'] as const) {
         if (Array.isArray(cached[id]?.items)) snapshot[id] = { ...cached[id], status: 'checking' }
       }
     } catch {
