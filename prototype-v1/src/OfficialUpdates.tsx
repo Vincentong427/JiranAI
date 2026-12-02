@@ -155,6 +155,10 @@ export default function OfficialUpdates({ home, savedIds, onAdd }: SaveOptions &
     }
   }, [])
 
+  const visibleSources = (['national', 'power', 'council'] as const).filter((id) =>
+    updates?.[id] && updates[id].status !== 'disabled',
+  )
+
   return (
     <section aria-labelledby="official-heading">
       <div className="section-header">
@@ -163,9 +167,11 @@ export default function OfficialUpdates({ home, savedIds, onAdd }: SaveOptions &
           <p className="official-meta">Sources checked every {sourceCheckMinutes} minutes.</p>
         </div>
       </div>
-      {unavailable && <p role="status">The update service is unavailable. Use the official links below.</p>}
+      {unavailable && <p role="status">The update service is unavailable.</p>}
+      {!updates && !unavailable && <p role="status">Checking official sources…</p>}
+      {updates && !visibleSources.length && <p>No official sources are enabled.</p>}
       <div className="official-grid">
-        {(['national', 'power', 'council'] as const).map((id) => (
+        {visibleSources.map((id) => (
           <SourceFeed
             key={id}
             id={id}

@@ -107,12 +107,19 @@ export function readCouncilNotices(html: string): OfficialUpdate[] {
     ['#nav-pengumuman', 'council-notice'],
   ] as const
   const notices = new Map<string, OfficialUpdate>()
+  let emptySections = 0
 
   for (const [section, kind] of sections) {
     const table = $(section).find('table tbody')
     if (!table.length) throw new Error('The Muar council listing table was missing.')
 
-    for (const row of table.find('tr')) {
+    const rows = table.find('tr')
+    if (rows.length === 1 && clean(rows.first().text()).toLowerCase() === 'tiada informasi') {
+      emptySections++
+      continue
+    }
+
+    for (const row of rows) {
       const cells = $(row).children('td')
       const link = cells.eq(1).find('a').first()
       const url = officialLink(link.attr('href'), officialSources.council.url, /^(www\.)?mpmuar\.gov\.my$/)
@@ -130,6 +137,8 @@ export function readCouncilNotices(html: string): OfficialUpdate[] {
     }
   }
 
-  if (notices.size === 0) throw new Error('The Muar council listing contained no recognisable notices.')
+  if (notices.size === 0 && emptySections !== sections.length) {
+    throw new Error('The Muar council listing contained no recognisable notices.')
+  }
   return [...notices.values()].sort((a, b) => b.date.localeCompare(a.date))
 }

@@ -24,12 +24,40 @@ Open the local URL Vite prints. The server checks the sources at startup and eve
 
 If a source is temporarily unavailable, JiranAI shows the last successful results with a sync status. The cache is stored in `.jiranai-cache` and can be reused when restarting the server. Expired outage notices are dropped from the dashboard.
 
-The site needs a running Node server for source checks. Someone opening a copy of the static build alone will see the official links and an unavailable status. The local preview server can also run the checks.
+## Run the production service locally
+
+Use Node.js 22.19 or newer. In PowerShell, start the production build from this directory.
 
 ```powershell
+npm.cmd ci --include=dev
 npm.cmd run build
-npm.cmd run lint
-npm.cmd run preview
+npm.cmd start
 ```
 
-`server/muarSources.ts` and `server/nadmaSource.ts` read the public listings. `server/officialUpdatesPlugin.ts` schedules checks and provides a same-origin API. `src/homeArea.ts` matches notices in the browser, and `src/OfficialUpdates.tsx` displays the results.
+Open http://localhost:4173. The production server serves the website, the live feed at `/api/official-updates` and a process health check at `/healthz`. Set `HOST=127.0.0.1` in the local environment to limit access to your own computer.
+
+## Deploy as a Render Web Service
+
+Create a **Web Service** from the GitHub repository. Use these settings in the Render dashboard.
+
+| Setting | Value |
+| --- | --- |
+| Branch | `main` |
+| Root Directory | `prototype-v1` |
+| Language | Node |
+| Build Command | `npm ci --include=dev && npm run build` |
+| Start Command | `npm start` |
+| Health Check Path | `/healthz` |
+| Environment | `NODE_VERSION=24` |
+
+Render supplies `PORT`. The server binds to `0.0.0.0` by default. The GitHub repository needs to contain this production entry point before Render can deploy it.
+
+Set `JIRANAI_SOURCES` to the comma-separated list of approved sources for the public demo. The available values are `council`, `national` and `power`. Production defaults to `council,national`. Include `power` only after obtaining permission for public use of TNB content. Local development continues to use all three sources. An empty value disables all sources.
+
+For continuous polling between visits, choose a service plan that stays awake. Render Free sleeps after 15 minutes without inbound traffic and loses its local cache on sleep or restart. For cache recovery on Render, attach a persistent disk to an eligible service and point `JIRANAI_CACHE_DIR` to the disk’s mount path. Run one instance to avoid duplicate polling.
+
+After deployment, open the public URL on a phone using mobile data. Check that the homepage loads, save a Muar home area, verify that an approved source displays a sync time, and save a notice to Community announcements. Reopen it after a service restart and check the sync time or saved feed data. Keep the service available until judging ends on 14 December 2026 MYT, or through Finals Day if shortlisted.
+
+[Render Web Services](https://render.com/docs/web-services) · [Render Free limitations](https://render.com/docs/free) · [Render persistent disks](https://render.com/docs/disks)
+
+`server/officialMonitor.ts` shares the polling, cache and API between Vite development and the production Node server. `server/start.ts` starts the production service. `src/homeArea.ts` matches notices in the browser.

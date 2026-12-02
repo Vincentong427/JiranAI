@@ -16,6 +16,9 @@ export const officialSources = {
   },
 } as const
 
+export const officialSourceIds = ['power', 'council', 'national'] as const
+export type OfficialSourceId = typeof officialSourceIds[number]
+
 type Update = {
   id: string
   title: string
@@ -28,7 +31,7 @@ export type OfficialUpdate =
   | (Update & { kind: 'council-news' | 'council-notice' | 'national' })
 
 export type SourceSnapshot = {
-  status: 'checking' | 'ready' | 'failed'
+  status: 'checking' | 'ready' | 'failed' | 'disabled'
   lastSuccess: string | null
   items: OfficialUpdate[]
 }
